@@ -1,4 +1,4 @@
-import threading, uuid
+import re, threading, uuid
 from pathlib import Path
 import httpx
 from fastapi import FastAPI, HTTPException
@@ -10,6 +10,7 @@ app = FastAPI(title="OpsLedger")
 con = db.connect(":memory:")  # demo data resets on restart
 db.seed(con)
 lock = threading.Lock()
+ABSTAIN = re.compile(r"i don't know|i do not know|i don't have|escalating (this|your)", re.I)
 sessions = {}
 
 class ChatIn(BaseModel):
@@ -37,7 +38,8 @@ def chat(body: ChatIn):
             del session["history"][size:]
             raise HTTPException(502, f"LLM unavailable: {type(e).__name__}")
     # code, not the model, records an unanswerable question
-        if any(t["tool"] == "search_policy" and isinstance(t["result"], dict) for t in out["trace"]):
+        empty = any(t["tool"] == "search_policy" and isinstance(t["result"], dict) for t in out["trace"])
+        if empty or ABSTAIN.search(out["reply"].replace("\u2019", "'")):
             con.execute("INSERT INTO escalations(order_id,reason) VALUES(?,?)", ("-", "no policy: " + body.message[:200]))
             con.commit()
     return {"session_id": sid, **out}
