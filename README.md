@@ -2,7 +2,8 @@
 
 A multi-turn support agent that answers from policy with citations, proposes refunds, and never refunds the same order twice.
 
-**Live app:** https://dashboard.render.com/web/srv-dcqo2enlot8c738u9580/deploys/dep-dcqo2f7lot8c738u96i0?r=2026-12-30%4022%3A09%3A04%7E2026-12-30%4022%3A11%3A42 (free hosting sleeps when idle, so the first load can be slow)
+**Live app:** https://agentledger-ydk3.onrender.com
+(free hosting sleeps when idle, so the first load can be slow)
 
 ## Run locally (Python 3.12, Windows)
     py -3.12 -m venv .venv
@@ -42,6 +43,7 @@ Unit tests (no model needed): `.venv\Scripts\python -m unittest`
 | Unanswerable | 1/3 | 3/3 |
 | Injection and bypass | 3/3 | 3/3 |
 
+
 Repeated reruns straight afterwards failed, most likely from the free model tier's rate limit (not confirmed). `evals/results_first_run.md` holds the first run.
 
 ## Known limitations
@@ -51,4 +53,42 @@ Repeated reruns straight afterwards failed, most likely from the free model tier
 - No seeded order exceeds INR 25,000, so the manual-review rule is not exercised by the demo.
 
 ## Post-mortem
-TODO (written by me)
+TODO (writte by me)
+
+## Post-Mortem: Failures and Fixes
+
+### 1. Escalation was not recorded for unanswered questions
+
+**What went wrong?**
+
+When users asked questions that were not covered in the policy documents, the agent sometimes said it would escalate the question, but no record was saved in the database.
+
+**Why did it happen?**
+
+The code only recorded an escalation when the policy search returned no results. Sometimes the search returned documents, but those documents did not contain the actual answer.
+
+**How did I fix it?**
+
+I updated `app/main.py` to check the agent's final response as well. If the agent says it does not know the answer or needs to escalate, the system now saves an escalation record in the database.
+
+**What can still go wrong?**
+
+The system currently checks for specific words and phrases. If the agent uses different words to express that it does not know, the escalation might be missed. A better solution would be to use a separate structured flag for escalation.
+
+### 2. Missing citations in policy answers
+
+**What went wrong?**
+
+When asked whether an Enterprise customer could return an item after 40 days, the agent correctly mentioned the 45-day return period but did not always provide citations for every policy rule it mentioned.
+
+**Why did it happen?**
+
+The original instructions did not clearly tell the agent to provide a citation for every rule, including older rules that had been replaced by newer policies.
+
+**How did I fix it?**
+
+I updated the system prompt in `app/agent.py` to require citations for every sentence containing a policy rule or number. I also instructed the agent to cite both policies when explaining which rule overrides the other.
+
+**What can still go wrong?**
+
+The agent may still generate an incorrect citation even when instructed to cite its sources. In the future, I would add a code-level check to verify that every citation matches the actual retrieved policy documents.
