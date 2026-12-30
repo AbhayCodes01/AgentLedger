@@ -1,5 +1,5 @@
 """Agent loop. The model can only read; a refund is merely PROPOSED for a human to approve."""
-import json, os, uuid
+import json, os, time, uuid
 import httpx
 from . import rules, search
 
@@ -53,10 +53,14 @@ def run_tool(con, name, args, proposals):
     return {"error": "unknown tool"}
 
 def call_llm(messages):
-    r = httpx.post(os.environ["LLM_BASE_URL"] + "/chat/completions", timeout=30,
-                   headers={"Authorization": f"Bearer {os.environ['LLM_API_KEY']}"},
-                   json={"model": os.environ["LLM_MODEL"], "messages": messages,
-                         "tools": TOOLS, "temperature": 0})
+    for attempt in range(4):
+        r = httpx.post(os.environ["LLM_BASE_URL"] + "/chat/completions", timeout=30,
+                       headers={"Authorization": f"Bearer {os.environ['LLM_API_KEY']}"},
+                       json={"model": os.environ["LLM_MODEL"], "messages": messages,
+                             "tools": TOOLS, "temperature": 0})
+        if r.status_code != 429 or attempt == 3:  # free tiers rate limit, so wait and retry
+            break
+        time.sleep(min(float(r.headers.get("retry-after", 2 ** attempt)), 20))
     r.raise_for_status()
     return r.json()["choices"][0]["message"]
 
