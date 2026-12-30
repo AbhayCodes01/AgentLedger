@@ -46,6 +46,8 @@ Unit tests (no model needed): `.venv\Scripts\python -m unittest`
 
 Repeated reruns straight afterwards failed, most likely from the free model tier's rate limit (not confirmed). `evals/results_first_run.md` holds the first run.
 
+## Evals were run on gpt-oss-120b. Later reruns hit Groq's rate limit (HTTP 429). The live app uses gpt-oss-20b and has only been spot-checked. It once described a refund as approved before the click, so I tightened the prompt.
+
 ## Known limitations
 - Data is in memory and resets on restart. There is no user login.
 - The payment backend is simulated. A real timeout may mean the money moved, so its status must be checked before compensating.
