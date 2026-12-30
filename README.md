@@ -2,7 +2,7 @@
 
 A multi-turn support agent that answers from policy with citations, proposes refunds, and never refunds the same order twice.
 
-**Live app:** ADD_RENDER_URL (free hosting sleeps when idle, so the first load can be slow)
+**Live app:** https://dashboard.render.com/web/srv-dcqo2enlot8c738u9580/deploys/dep-dcqo2f7lot8c738u96i0?r=2026-12-30%4022%3A09%3A04%7E2026-12-30%4022%3A11%3A42 (free hosting sleeps when idle, so the first load can be slow)
 
 ## Run locally (Python 3.12, Windows)
     py -3.12 -m venv .venv

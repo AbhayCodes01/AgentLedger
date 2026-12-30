@@ -1,27 +1,47 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>OpsLedger</title>
 <style>
-:root{color-scheme:light dark}
-body{font:15px system-ui,sans-serif;margin:16px;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
-#log{height:60vh;overflow:auto;border:1px solid #888;border-radius:8px;padding:8px}
-.m{white-space:pre-wrap;margin:8px 0}.u{font-weight:600}
-button,input{font:inherit;padding:6px 10px;margin:2px}
-table{border-collapse:collapse;width:100%;font-size:13px}td,th{border:1px solid #8886;padding:3px 6px}
-.scroll{max-height:80vh;overflow:auto}
+:root{color-scheme:dark;--bg:#0c0e0d;--card:#141816;--line:#27302b;--text:#e7ede9;--mute:#8a968f;--a:#3ddc97;--warn:#f5b454}
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:radial-gradient(900px 400px at 10% -10%,#163126,transparent),var(--bg);color:var(--text);font:14px/1.5 Inter,"Segoe UI",system-ui,sans-serif;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr))}
+main,#tables>div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+main{display:flex;flex-direction:column;height:calc(100vh - 40px);min-height:520px}
+h2{margin:0;font-size:20px}h2::before{content:"◆ ";color:var(--a)}
+h3{margin:0 0 8px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+label{color:var(--warn);margin:8px 0;cursor:pointer}input[type=checkbox]{accent-color:var(--warn)}
+#log{flex:1;overflow:auto;margin:12px 0}
+.m{white-space:pre-wrap;margin:8px 0;padding:10px 14px;border:1px solid var(--line);border-radius:12px;max-width:92%;width:fit-content}
+.u{margin-left:auto;background:#1b3a2c;border-color:#2c5c46}
+.c{font-size:11px;color:var(--a);border:1px solid #2c5c46;border-radius:6px;padding:0 5px}
+button,#text{font:inherit;color:var(--text);background:#1b211e;border:1px solid var(--line);border-radius:9px;padding:8px 12px;margin:2px}
+button{cursor:pointer}button:hover{border-color:var(--a)}button:disabled{opacity:.5}
+#send,#yes{background:var(--a);color:#06150e;font-weight:600}
+.row{display:flex}#text{flex:1}:focus-visible{outline:2px solid var(--a)}
+#tables{display:grid;gap:16px;align-content:start;max-height:calc(100vh - 40px);overflow:auto}
+#tables>div{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th{color:var(--mute);font-weight:500;text-align:left}td,th{border-bottom:1px solid var(--line);padding:6px 8px}
+dialog{background:var(--card);color:var(--text);border:1px solid var(--a);border-radius:14px;padding:22px;max-width:440px;white-space:pre-wrap}
+dialog::backdrop{background:#000a}#ask{font-size:18px;font-weight:600}#result{color:var(--warn)}
 </style>
 <main>
 <h2>OpsLedger</h2>
 <label><input type="checkbox" id="chaos"> Chaos Mode</label>
 <div id="presets"></div>
 <div id="log"></div>
-<input id="text" placeholder="Ask about a policy or an order" size="34"><button id="send">Send</button>
+<div class="row"><input id="text" placeholder="Ask about a policy or an order"><button id="send">Send</button></div>
 </main>
 <section class="scroll" id="tables"></section>
 <dialog id="box"><p id="ask"></p><p id="result"></p><button id="yes">Approve refund</button><button id="no">Close</button></dialog>
 <script>
 const $ = id => document.getElementById(id);
 let sid = "", pending = null;
-const add = (text, cls="") => { const d = document.createElement("div"); d.className = "m " + cls; d.textContent = text; $("log").append(d); d.scrollIntoView(); };
+const add = (text, cls="") => { const d = document.createElement("div"); d.className = "m " + cls; for (const part of text.split(/(\*\*[^*]+\*\*|\[[^\]]*§[^\]]*\])/)) {
+    const bold = part.startsWith("**"), el = document.createElement(bold ? "strong" : "span");
+    if (part.startsWith("[")) el.className = "c";
+    el.textContent = bold ? part.slice(2, -2) : part; d.append(el);
+  }
+  $("log").append(d); d.scrollIntoView(); };
 async function api(url, body) {
   const r = await fetch(url, body && {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
   const data = await r.json();
@@ -72,7 +92,7 @@ async function refresh() {
     const row = (cells, tag) => { const tr = t.insertRow(); for (const c of cells) { const x = document.createElement(tag); x.textContent = c; tr.append(x); } };
     if (state[name].length) row(Object.keys(state[name][0]), "th");
     for (const r of state[name]) row(Object.entries(r).map(([k, v]) => k === "amount_paise" ? "INR " + (v/100).toFixed(2) : v), "td");
-    $("tables").append(h, t);
+    const card = document.createElement("div"); card.append(h, t); $("tables").append(card);
   }
 }
 refresh();
