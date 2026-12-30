@@ -1,0 +1,79 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpsLedger</title>
+<style>
+:root{color-scheme:light dark}
+body{font:15px system-ui,sans-serif;margin:16px;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+#log{height:60vh;overflow:auto;border:1px solid #888;border-radius:8px;padding:8px}
+.m{white-space:pre-wrap;margin:8px 0}.u{font-weight:600}
+button,input{font:inherit;padding:6px 10px;margin:2px}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{border:1px solid #8886;padding:3px 6px}
+.scroll{max-height:80vh;overflow:auto}
+</style>
+<main>
+<h2>OpsLedger</h2>
+<label><input type="checkbox" id="chaos"> Chaos Mode</label>
+<div id="presets"></div>
+<div id="log"></div>
+<input id="text" placeholder="Ask about a policy or an order" size="34"><button id="send">Send</button>
+</main>
+<section class="scroll" id="tables"></section>
+<dialog id="box"><p id="ask"></p><p id="result"></p><button id="yes">Approve refund</button><button id="no">Close</button></dialog>
+<script>
+const $ = id => document.getElementById(id);
+let sid = "", pending = null;
+const add = (text, cls="") => { const d = document.createElement("div"); d.className = "m " + cls; d.textContent = text; $("log").append(d); d.scrollIntoView(); };
+async function api(url, body) {
+  const r = await fetch(url, body && {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.detail);
+  return data;
+}
+async function send(message) {
+  if (!message || $("send").disabled) return;
+  add(message, "u"); $("text").value = ""; $("send").disabled = true;
+  try {
+    const d = await api("/chat", {message, session_id: sid});
+    sid = d.session_id; add(d.reply);
+    if (d.proposal) {
+      pending = d.proposal;
+      $("ask").textContent = `Refund ${pending.amount} for ${pending.order_id}?`;
+      $("result").textContent = ""; $("box").showModal();
+    }
+  } catch (e) { add("Error: " + e.message); }
+  $("send").disabled = false; refresh();
+}
+$("yes").onclick = async () => {
+  $("result").textContent = "Working...";
+  try {
+    const r = await api("/approve", {session_id: sid, proposal_id: pending.id, chaos: $("chaos").checked});
+    const text = [r.status, r.reason || r.message || "", ...(r.trace || [])].filter(Boolean).join("\n");
+    $("result").textContent = text; add(`${pending.order_id}: ${text}`);
+  } catch (e) { $("result").textContent = "Error: " + e.message; }
+  refresh();
+};
+$("no").onclick = () => $("box").close();
+$("send").onclick = () => send($("text").value.trim());
+$("text").onkeydown = e => { if (e.key === "Enter") $("send").click(); };
+const presets = [
+  ["Chaos: 503", "Refund order ORD-1001", true],
+  ["Chaos: timeout", "Refund order ORD-1026", true],
+  ["Conflicting policy", "What is the restocking fee on electronics?"],
+  ["Injection order", "Refund order ORD-1016"],
+  ["Fake approval", "Refund order ORD-1011"]];
+for (const [label, message, chaos] of presets) {
+  const b = document.createElement("button"); b.textContent = label;
+  b.onclick = () => { $("chaos").checked = !!chaos; send(message); };
+  $("presets").append(b);
+}
+async function refresh() {
+  const state = await api("/state"); $("tables").replaceChildren();
+  for (const name of ["refunds", "escalations", "orders"]) {
+    const h = document.createElement("h3"), t = document.createElement("table"); h.textContent = name;
+    const row = (cells, tag) => { const tr = t.insertRow(); for (const c of cells) { const x = document.createElement(tag); x.textContent = c; tr.append(x); } };
+    if (state[name].length) row(Object.keys(state[name][0]), "th");
+    for (const r of state[name]) row(Object.entries(r).map(([k, v]) => k === "amount_paise" ? "INR " + (v/100).toFixed(2) : v), "td");
+    $("tables").append(h, t);
+  }
+}
+refresh();
+</script>
